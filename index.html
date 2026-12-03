@@ -23,28 +23,27 @@ button:disabled{opacity:.45;cursor:wait}
 .status{margin-top:10px;color:var(--muted);font-size:13px}
 .toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0}
 input[type=search]{flex:1;min-width:190px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:13px}
-.card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:white;display:flex;flex-direction:column}
-.visual{height:165px;background:#f0f4f1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
-.visual img{width:100%;height:100%;object-fit:contain;background:white}
-.visual .placeholder{text-align:center;color:#819087;padding:12px}
-.visual .placeholder strong{display:block;font-size:32px;margin-bottom:4px}
-.cardbody{padding:12px;display:flex;flex-direction:column;gap:7px;flex:1}
-.desc{font-weight:700;line-height:1.25}
-.meta{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+table{width:100%;border-collapse:collapse;min-width:640px;font-size:13px}
+thead{background:#edf3ef;color:#29483b;text-align:left}
+th,td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#f7faf8}
+.article-link{font-weight:750;color:var(--green);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.full-name{font-weight:650;min-width:260px}
+.short-name{color:#53645b;min-width:190px}
 .pill{display:inline-block;border-radius:20px;background:#edf3ef;color:#426052;padding:3px 8px;font-size:11px;width:max-content}
-.actions{display:flex;gap:7px;margin-top:auto;padding-top:5px}
-.actions a{flex:1;font-size:12px;padding:9px 7px;text-align:center}
 .empty{text-align:center;color:var(--muted);padding:25px 8px}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
 #resultsHeading{display:flex;justify-content:space-between;gap:10px;align-items:center}
-@media(max-width:520px){header{padding:18px}main{margin:14px auto;padding:0 11px 35px}.panel{padding:14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.visual{height:130px}.cardbody{padding:9px}.desc{font-size:13px}.actions{flex-direction:column}.actions a{width:100%}}
+@media(max-width:520px){header{padding:18px}main{margin:14px auto;padding:0 11px 35px}.panel{padding:12px}th,td{padding:10px 9px}}
 </style>
 </head>
 <body>
 <header>
   <h1>🧾 Invoice Product Finder</h1>
-  <p>Read invoice items • identify products • find product photos</p>
+  <p>Article Number • Full Name • Short Name</p>
 </header>
 <main>
   <section class="panel">
@@ -66,11 +65,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     <div id="products" class="empty">Upload an invoice to see its products here.</div>
   </section>
   <section class="panel">
-    <h2>Find product photos for free</h2>
-    <p class="small">Each product card searches using Article Number only. UPC and product description are not included in the search query. This avoids showing an unverified or incorrect product photo. Automatic in-app photo matching will be added after we confirm which search source works reliably for your products.</p>
+    <h2>Product lookup</h2>
+    <p class="small">Tap an Article Number to search for that item on Real Canadian Superstore. Full Name includes any continuation line from the invoice.</p>
   </section>
 </main>
-<footer>Invoice Product Finder • Prototype 1.0 • Runs locally in your browser</footer>
+<footer>Invoice Product Finder • Article / Full Name / Short Name • Runs locally in your browser</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
@@ -131,6 +130,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
         lastProduct = {
           upc: r.upc,
           article: r.article,
+          shortName: description,
+          fullName: description,
           description
         };
         found.push(lastProduct);
@@ -142,7 +143,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
       // Append only nearby continuation text in the Description column.
       if (lastProduct && r.description && lastRowY !== null &&
           Math.abs(r.y-lastRowY) <= 10) {
-        lastProduct.description = clean(lastProduct.description + ' ' + r.description);
+        lastProduct.fullName = clean(lastProduct.fullName + ' ' + r.description);
+        lastProduct.description = lastProduct.fullName;
         lastRowY = r.y;
       } else {
         lastProduct = null;
@@ -178,45 +180,60 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
   }
 
   function card(p) {
-    // Article Number is the ONLY search term. Restrict image results to
-    // the official Real Canadian Superstore domain to reduce false matches.
     const article = String(p.article || '').trim();
-    const superstore = 'https://www.realcanadiansuperstore.ca/en/search?search-bar='+encodeURIComponent(article);
-    const images = 'https://www.google.com/search?tbm=isch&q='+encodeURIComponent('site:realcanadiansuperstore.ca "'+article+'"');
-    const el=document.createElement('article'); el.className='card';
+    const url = 'https://www.realcanadiansuperstore.ca/en/search?search-bar=' + encodeURIComponent(article);
+    const tr = document.createElement('tr');
 
-    const visual=document.createElement('div'); visual.className='visual';
-    visual.style.flexDirection='column';
-    visual.style.gap='8px';
-    const placeholder=document.createElement('div'); placeholder.className='placeholder';
-    placeholder.innerHTML='<strong>▧</strong><span>Find the product photo<br>using Article Number</span>';
-    visual.appendChild(placeholder);
+    const articleCell = document.createElement('td');
+    const link = document.createElement('a');
+    link.className = 'article-link';
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = article;
+    link.title = 'Search this Article Number on Real Canadian Superstore';
+    articleCell.appendChild(link);
 
-    const photoLink=document.createElement('a');
-    photoLink.href=images; photoLink.target='_blank'; photoLink.rel='noopener';
-    photoLink.className='button secondary';
-    photoLink.style.fontSize='12px';
-    photoLink.textContent='View Superstore photos';
-    visual.appendChild(photoLink);
+    const fullCell = document.createElement('td');
+    fullCell.className = 'full-name';
+    fullCell.textContent = p.fullName || p.description || '—';
 
-    const body=document.createElement('div'); body.className='cardbody';
-    const desc=document.createElement('div'); desc.className='desc'; desc.textContent=p.description || 'Product description unavailable';
-    const meta=document.createElement('div'); meta.className='meta'; meta.textContent='Article Number: '+article;
-    const pill=document.createElement('span'); pill.className='pill'; pill.textContent='Search uses Article Number only';
-    const actions=document.createElement('div'); actions.className='actions';
-    const a=document.createElement('a'); a.className='button'; a.href=superstore; a.target='_blank'; a.rel='noopener'; a.textContent='Superstore search';
-    actions.append(a); body.append(desc,meta,pill,actions); el.append(visual,body);
-    return el;
+    const shortCell = document.createElement('td');
+    shortCell.className = 'short-name';
+    shortCell.textContent = p.shortName || '—';
+
+    tr.append(articleCell, fullCell, shortCell);
+    return tr;
   }
 
   function render() {
-    const q=clean(filterEl.value).toLowerCase();
-    const shown=allProducts.filter(p=>(p.description+' '+p.upc+' '+p.article).toLowerCase().includes(q));
-    countEl.textContent=shown.length+' items';
-    productsEl.className=shown.length?'grid':'empty';
+    const q = clean(filterEl.value).toLowerCase();
+    const shown = allProducts.filter(p =>
+      (p.article + ' ' + p.fullName + ' ' + p.shortName).toLowerCase().includes(q)
+    );
+    countEl.textContent = shown.length + ' items';
     productsEl.replaceChildren();
-    if(!shown.length){productsEl.textContent=allProducts.length?'No matching products.':'No product rows found yet.';return;}
-    shown.forEach(p=>productsEl.appendChild(card(p)));
+
+    if (!shown.length) {
+      productsEl.className = 'empty';
+      productsEl.textContent = allProducts.length ? 'No matching products.' : 'No product rows found yet.';
+      return;
+    }
+
+    productsEl.className = 'table-wrap';
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    ['Article Number', 'Full Name', 'Short Name'].forEach(label => {
+      const th = document.createElement('th');
+      th.textContent = label;
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    const tbody = document.createElement('tbody');
+    shown.forEach(p => tbody.appendChild(card(p)));
+    table.append(thead, tbody);
+    productsEl.appendChild(table);
   }
 
   fileInput.addEventListener('change', async e=>{
@@ -228,7 +245,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
   });
   filterEl.addEventListener('input',render);
   exportBtn.addEventListener('click',()=>{
-    const rows=[['Description','Article Number','UPC'],...allProducts.map(p=>[p.description,p.article,p.upc])];
+    const rows=[['Article Number','Full Name','Short Name'],...allProducts.map(p=>[p.article,p.fullName || p.description,p.shortName])];
     const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');

@@ -67,7 +67,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
   </section>
   <section class="panel">
     <h2>How product photos work in this first version</h2>
-    <p class="small">Each product card provides a Superstore search and an image-search link using the description, UPC and Article Number. This avoids showing an unverified or incorrect product photo. Automatic in-app photo matching will be added after we confirm which search source works reliably for your products.</p>
+    <p class="small">Each product card searches using Article Number only. UPC and product description are not included in the search query. This avoids showing an unverified or incorrect product photo. Automatic in-app photo matching will be added after we confirm which search source works reliably for your products.</p>
   </section>
 </main>
 <footer>Invoice Product Finder • Prototype 1.0 • Runs locally in your browser</footer>
@@ -157,9 +157,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
   }
 
   function card(p) {
-    const query = [p.description,p.upc,p.article].filter(Boolean).join(' ');
-    const superstore = 'https://www.realcanadiansuperstore.ca/search?search-bar='+encodeURIComponent(p.upc || p.description);
-    const images = 'https://www.google.com/search?tbm=isch&q='+encodeURIComponent('site:realcanadiansuperstore.ca '+query);
+    const query = p.article;
+    const superstore = 'https://www.realcanadiansuperstore.ca/search?search-bar='+encodeURIComponent(p.article);
+    const images = 'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(query);
     const el=document.createElement('article'); el.className='card';
     const visual=document.createElement('div'); visual.className='visual';
     const placeholder=document.createElement('div'); placeholder.className='placeholder';
@@ -171,7 +171,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     const pill=document.createElement('span'); pill.className='pill'; pill.textContent='Photo needs verification';
     const actions=document.createElement('div'); actions.className='actions';
     const a=document.createElement('a'); a.className='button'; a.href=superstore; a.target='_blank'; a.rel='noopener'; a.textContent='Superstore';
-    const b=document.createElement('a'); b.className='button secondary'; b.href=images; b.target='_blank'; b.rel='noopener'; b.textContent='Find photos';
+    const b=document.createElement('a'); b.className='button secondary'; b.href=images; b.target='_blank'; b.rel='noopener'; b.textContent='Search Article';
     actions.append(a,b); body.append(desc,meta,pill,actions); el.append(visual,body);
     return el;
   }

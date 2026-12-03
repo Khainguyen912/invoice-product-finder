@@ -66,7 +66,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     <div id="products" class="empty">Upload an invoice to see its products here.</div>
   </section>
   <section class="panel">
-    <h2>How product photos work in this first version</h2>
+    <h2>Find product photos for free</h2>
     <p class="small">Each product card searches using Article Number only. UPC and product description are not included in the search query. This avoids showing an unverified or incorrect product photo. Automatic in-app photo matching will be added after we confirm which search source works reliably for your products.</p>
   </section>
 </main>
@@ -178,22 +178,34 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
   }
 
   function card(p) {
-    const query = p.article;
-    const superstore = 'https://www.realcanadiansuperstore.ca/search?search-bar='+encodeURIComponent(p.article);
-    const images = 'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(query);
+    // Article Number is the ONLY search term. Restrict image results to
+    // the official Real Canadian Superstore domain to reduce false matches.
+    const article = String(p.article || '').trim();
+    const superstore = 'https://www.realcanadiansuperstore.ca/en/search?search-bar='+encodeURIComponent(article);
+    const images = 'https://www.google.com/search?tbm=isch&q='+encodeURIComponent('site:realcanadiansuperstore.ca "'+article+'"');
     const el=document.createElement('article'); el.className='card';
+
     const visual=document.createElement('div'); visual.className='visual';
+    visual.style.flexDirection='column';
+    visual.style.gap='8px';
     const placeholder=document.createElement('div'); placeholder.className='placeholder';
-    placeholder.innerHTML='<strong>▧</strong><span>Product photo<br>not matched yet</span>';
+    placeholder.innerHTML='<strong>▧</strong><span>Find the product photo<br>using Article Number</span>';
     visual.appendChild(placeholder);
+
+    const photoLink=document.createElement('a');
+    photoLink.href=images; photoLink.target='_blank'; photoLink.rel='noopener';
+    photoLink.className='button secondary';
+    photoLink.style.fontSize='12px';
+    photoLink.textContent='View Superstore photos';
+    visual.appendChild(photoLink);
+
     const body=document.createElement('div'); body.className='cardbody';
     const desc=document.createElement('div'); desc.className='desc'; desc.textContent=p.description || 'Product description unavailable';
-    const meta=document.createElement('div'); meta.className='meta'; meta.textContent='Article: '+p.article+' · UPC: '+p.upc;
-    const pill=document.createElement('span'); pill.className='pill'; pill.textContent='Article search ready';
+    const meta=document.createElement('div'); meta.className='meta'; meta.textContent='Article Number: '+article;
+    const pill=document.createElement('span'); pill.className='pill'; pill.textContent='Search uses Article Number only';
     const actions=document.createElement('div'); actions.className='actions';
-    const a=document.createElement('a'); a.className='button'; a.href=superstore; a.target='_blank'; a.rel='noopener'; a.textContent='Superstore';
-    const b=document.createElement('a'); b.className='button secondary'; b.href=images; b.target='_blank'; b.rel='noopener'; b.textContent='Search Article';
-    actions.append(a,b); body.append(desc,meta,pill,actions); el.append(visual,body);
+    const a=document.createElement('a'); a.className='button'; a.href=superstore; a.target='_blank'; a.rel='noopener'; a.textContent='Superstore search';
+    actions.append(a); body.append(desc,meta,pill,actions); el.append(visual,body);
     return el;
   }
 

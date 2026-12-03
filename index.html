@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#173f35">
+<title>Invoice Product Finder</title>
+<style>
+:root{--green:#173f35;--mint:#eaf4ef;--ink:#17211d;--muted:#68756f;--line:#dce5df;--bg:#f5f7f5;--white:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+header{background:var(--green);color:white;padding:22px max(18px,calc((100vw - 1050px)/2));}
+header h1{margin:0;font-size:23px;letter-spacing:-.4px} header p{margin:5px 0 0;color:#d7e6df;font-size:13px}
+main{max-width:1050px;margin:22px auto;padding:0 16px 50px}
+.panel{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 3px 14px #173f350a}
+h2{font-size:17px;margin:0 0 12px}
+.upload{border:2px dashed #a9bdb2;background:#fbfdfb;border-radius:13px;padding:22px;text-align:center}
+.upload input{max-width:100%;margin-top:12px}
+button,.button{border:0;border-radius:10px;padding:11px 14px;background:var(--green);color:white;font-weight:650;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button.secondary,.button.secondary{background:var(--mint);color:var(--green)}
+button:disabled{opacity:.45;cursor:wait}
+.small{font-size:12px;color:var(--muted)}
+.status{margin-top:10px;color:var(--muted);font-size:13px}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0}
+input[type=search]{flex:1;min-width:190px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:13px}
+.card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:white;display:flex;flex-direction:column}
+.visual{height:165px;background:#f0f4f1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.visual img{width:100%;height:100%;object-fit:contain;background:white}
+.visual .placeholder{text-align:center;color:#819087;padding:12px}
+.visual .placeholder strong{display:block;font-size:32px;margin-bottom:4px}
+.cardbody{padding:12px;display:flex;flex-direction:column;gap:7px;flex:1}
+.desc{font-weight:700;line-height:1.25}
+.meta{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.pill{display:inline-block;border-radius:20px;background:#edf3ef;color:#426052;padding:3px 8px;font-size:11px;width:max-content}
+.actions{display:flex;gap:7px;margin-top:auto;padding-top:5px}
+.actions a{flex:1;font-size:12px;padding:9px 7px;text-align:center}
+.empty{text-align:center;color:var(--muted);padding:25px 8px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
+#resultsHeading{display:flex;justify-content:space-between;gap:10px;align-items:center}
+@media(max-width:520px){header{padding:18px}main{margin:14px auto;padding:0 11px 35px}.panel{padding:14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.visual{height:130px}.cardbody{padding:9px}.desc{font-size:13px}.actions{flex-direction:column}.actions a{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧾 Invoice Product Finder</h1>
+  <p>Read invoice items • identify products • find product photos</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>1. Upload an invoice PDF</h2>
+    <div class="upload">
+      <div style="font-size:30px">📄</div>
+      <strong>Choose your Loblaw invoice</strong>
+      <div class="small">PDF files only. The PDF is processed in this browser and is not sent to a server.</div>
+      <input id="pdfFile" type="file" accept="application/pdf">
+      <div id="status" class="status">Waiting for a PDF…</div>
+    </div>
+  </section>
+  <section class="panel">
+    <div id="resultsHeading"><h2>2. Product list</h2><span id="count" class="pill">0 items</span></div>
+    <div class="toolbar">
+      <input id="filter" type="search" placeholder="Filter by product, UPC or Article Number…" disabled>
+      <button id="export" class="secondary" disabled>Export CSV</button>
+    </div>
+    <div id="products" class="empty">Upload an invoice to see its products here.</div>
+  </section>
+  <section class="panel">
+    <h2>How product photos work in this first version</h2>
+    <p class="small">Each product card provides a Superstore search and an image-search link using the description, UPC and Article Number. This avoids showing an unverified or incorrect product photo. Automatic in-app photo matching will be added after we confirm which search source works reliably for your products.</p>
+  </section>
+</main>
+<footer>Invoice Product Finder • Prototype 1.0 • Runs locally in your browser</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(() => {
+  const fileInput = document.getElementById('pdfFile');
+  const statusEl = document.getElementById('status');
+  const productsEl = document.getElementById('products');
+  const filterEl = document.getElementById('filter');
+  const countEl = document.getElementById('count');
+  const exportBtn = document.getElementById('export');
+  let allProducts = [];
+
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+  const unique = arr => [...new Set(arr.filter(Boolean))];
+
+  function groupRows(items, pageWidth) {
+    const rows = [];
+    for (const it of items) {
+      const x = it.transform[4], y = it.transform[5];
+      let row = rows.find(r => Math.abs(r.y-y) < 2.2);
+      if (!row) { row = {y, cells:[]}; rows.push(row); }
+      row.cells.push({x, text:clean(it.str)});
+    }
+    rows.sort((a,b)=>b.y-a.y);
+    return rows.map(r => {
+      r.cells.sort((a,b)=>a.x-b.x);
+      const cell = (lo,hi) => clean(r.cells.filter(c=>c.x/pageWidth>=lo && c.x/pageWidth<hi).map(c=>c.text).join(' '));
+      const all = clean(r.cells.map(c=>c.text).join(' '));
+      return {
+        all,
+        upc: (all.match(/\b\d{11,14}\b/g)||[]).find(v=>v.length>=12) || '',
+        article: (all.match(/\b\d{7,9}\b/g)||[]).find(v=>v.length>=7 && v!==((all.match(/\b\d{11,14}\b/g)||[])[0])) || '',
+        description: cell(.315,.565) || ''
+      };
+    });
+  }
+
+  function parseRows(rows) {
+    const found = [];
+    for (const r of rows) {
+      if (!r.upc || !r.article) continue;
+      let description = r.description;
+      if (!description || description.length < 3) {
+        const m = r.all.match(/\b\d{7,9}\b\s+(.+?)(?:\s+\d{1,3}\s+\d+x|\s+\d+\.\d{2}\b|$)/);
+        if (m) description = m[1];
+      }
+      description = clean(description).replace(/\b(Ord Qty|DR Qty|Unit Cost)\b/gi,'');
+      if (!description || /UPC|Article Number|Description/i.test(description)) continue;
+      found.push({upc:r.upc, article:r.article, description});
+    }
+    return found;
+  }
+
+  async function readPdf(file) {
+    if (!window.pdfjsLib) throw new Error('PDF reader library did not load. Check your internet connection and reload the page.');
+    const data = new Uint8Array(await file.arrayBuffer());
+    const pdf = await pdfjsLib.getDocument({data}).promise;
+    let extracted = [];
+    for (let p=1; p<=pdf.numPages; p++) {
+      statusEl.textContent = `Reading page ${p} of ${pdf.numPages}…`;
+      const page = await pdf.getPage(p);
+      const content = await page.getTextContent();
+      const viewport = page.getViewport({scale:1});
+      const rows = groupRows(content.items, viewport.width);
+      extracted.push(...parseRows(rows));
+    }
+    const seen = new Set();
+    allProducts = extracted.filter(p=>{
+      const key=p.upc+'|'+p.article;
+      if(seen.has(key)) return false; seen.add(key); return true;
+    });
+    render();
+    statusEl.textContent = `Finished reading ${pdf.numPages} page(s). Found ${allProducts.length} possible product row(s). Please check the results.`;
+    filterEl.disabled = false;
+    exportBtn.disabled = allProducts.length===0;
+    if (!allProducts.length) {
+      statusEl.textContent += ' The invoice layout may need a parser adjustment. You can send me a sample PDF with sensitive details hidden.';
+    }
+  }
+
+  function card(p) {
+    const query = [p.description,p.upc,p.article].filter(Boolean).join(' ');
+    const superstore = 'https://www.realcanadiansuperstore.ca/search?search-bar='+encodeURIComponent(p.upc || p.description);
+    const images = 'https://www.google.com/search?tbm=isch&q='+encodeURIComponent('site:realcanadiansuperstore.ca '+query);
+    const el=document.createElement('article'); el.className='card';
+    const visual=document.createElement('div'); visual.className='visual';
+    const placeholder=document.createElement('div'); placeholder.className='placeholder';
+    placeholder.innerHTML='<strong>▧</strong><span>Product photo<br>not matched yet</span>';
+    visual.appendChild(placeholder);
+    const body=document.createElement('div'); body.className='cardbody';
+    const desc=document.createElement('div'); desc.className='desc'; desc.textContent=p.description || 'Product description unavailable';
+    const meta=document.createElement('div'); meta.className='meta'; meta.textContent='Article: '+p.article+' · UPC: '+p.upc;
+    const pill=document.createElement('span'); pill.className='pill'; pill.textContent='Photo needs verification';
+    const actions=document.createElement('div'); actions.className='actions';
+    const a=document.createElement('a'); a.className='button'; a.href=superstore; a.target='_blank'; a.rel='noopener'; a.textContent='Superstore';
+    const b=document.createElement('a'); b.className='button secondary'; b.href=images; b.target='_blank'; b.rel='noopener'; b.textContent='Find photos';
+    actions.append(a,b); body.append(desc,meta,pill,actions); el.append(visual,body);
+    return el;
+  }
+
+  function render() {
+    const q=clean(filterEl.value).toLowerCase();
+    const shown=allProducts.filter(p=>(p.description+' '+p.upc+' '+p.article).toLowerCase().includes(q));
+    countEl.textContent=shown.length+' items';
+    productsEl.className=shown.length?'grid':'empty';
+    productsEl.replaceChildren();
+    if(!shown.length){productsEl.textContent=allProducts.length?'No matching products.':'No product rows found yet.';return;}
+    shown.forEach(p=>productsEl.appendChild(card(p)));
+  }
+
+  fileInput.addEventListener('change', async e=>{
+    const file=e.target.files && e.target.files[0]; if(!file)return;
+    if(file.type!=='application/pdf'){statusEl.textContent='Please choose a PDF file.';return;}
+    statusEl.textContent='Loading PDF…'; productsEl.textContent='Reading invoice…';
+    try { await readPdf(file); }
+    catch(err){statusEl.textContent='Could not read PDF: '+err.message;productsEl.textContent='Please try another PDF.';}
+  });
+  filterEl.addEventListener('input',render);
+  exportBtn.addEventListener('click',()=>{
+    const rows=[['Description','Article Number','UPC'],...allProducts.map(p=>[p.description,p.article,p.upc])];
+    const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');
+    a.href=url;a.download='invoice-products.csv';a.click();URL.revokeObjectURL(url);
+  });
+})();
+</script>
+</body>
+</html>

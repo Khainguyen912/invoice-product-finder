@@ -102,29 +102,52 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     rows.sort((a,b)=>b.y-a.y);
     return rows.map(r => {
       r.cells.sort((a,b)=>a.x-b.x);
-      const cell = (lo,hi) => clean(r.cells.filter(c=>c.x/pageWidth>=lo && c.x/pageWidth<hi).map(c=>c.text).join(' '));
+      const cell = (lo,hi) => clean(r.cells
+        .filter(c=>c.x/pageWidth>=lo && c.x/pageWidth<hi)
+        .map(c=>c.text).join(' '));
       const all = clean(r.cells.map(c=>c.text).join(' '));
-      return {
-        all,
-        upc: (all.match(/\b\d{11,14}\b/g)||[]).find(v=>v.length>=12) || '',
-        article: (all.match(/\b\d{7,9}\b/g)||[]).find(v=>v.length>=7 && v!==((all.match(/\b\d{11,14}\b/g)||[])[0])) || '',
-        description: cell(.315,.565) || ''
-      };
+
+      // Column positions measured from the Loblaw invoice table header.
+      // UPC: approximately x=40–105; Article: x=105–157;
+      // Description: x=150–263; Pack starts at approximately x=263.
+      const upcText = cell(.065,.172);
+      const articleText = cell(.172,.258);
+      const upc = (upcText.match(/\b\d{10,14}\b/)||[])[0] || '';
+      const article = (articleText.match(/\b\d{7,11}\b/)||[])[0] || '';
+      const description = cell(.245,.432);
+      return {y:r.y, all, upc, article, description};
     });
   }
 
   function parseRows(rows) {
     const found = [];
+    let lastProduct = null;
+    let lastRowY = null;
+
     for (const r of rows) {
-      if (!r.upc || !r.article) continue;
-      let description = r.description;
-      if (!description || description.length < 3) {
-        const m = r.all.match(/\b\d{7,9}\b\s+(.+?)(?:\s+\d{1,3}\s+\d+x|\s+\d+\.\d{2}\b|$)/);
-        if (m) description = m[1];
+      if (r.upc && r.article) {
+        const description = clean(r.description);
+        if (!description) continue;
+        lastProduct = {
+          upc: r.upc,
+          article: r.article,
+          description
+        };
+        found.push(lastProduct);
+        lastRowY = r.y;
+        continue;
       }
-      description = clean(description).replace(/\b(Ord Qty|DR Qty|Unit Cost)\b/gi,'');
-      if (!description || /UPC|Article Number|Description/i.test(description)) continue;
-      found.push({upc:r.upc, article:r.article, description});
+
+      // Product descriptions sometimes wrap onto the next visual line.
+      // Append only nearby continuation text in the Description column.
+      if (lastProduct && r.description && lastRowY !== null &&
+          Math.abs(r.y-lastRowY) <= 10) {
+        lastProduct.description = clean(lastProduct.description + ' ' + r.description);
+        lastRowY = r.y;
+      } else {
+        lastProduct = null;
+        lastRowY = null;
+      }
     }
     return found;
   }
@@ -142,11 +165,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
       const rows = groupRows(content.items, viewport.width);
       extracted.push(...parseRows(rows));
     }
-    const seen = new Set();
-    allProducts = extracted.filter(p=>{
-      const key=p.upc+'|'+p.article;
-      if(seen.has(key)) return false; seen.add(key); return true;
-    });
+    // Keep every invoice line. The same Article/UPC can legitimately
+    // appear on more than one line in a Loblaw invoice.
+    allProducts = extracted;
     render();
     statusEl.textContent = `Finished reading ${pdf.numPages} page(s). Found ${allProducts.length} possible product row(s). Please check the results.`;
     filterEl.disabled = false;
@@ -168,7 +189,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     const body=document.createElement('div'); body.className='cardbody';
     const desc=document.createElement('div'); desc.className='desc'; desc.textContent=p.description || 'Product description unavailable';
     const meta=document.createElement('div'); meta.className='meta'; meta.textContent='Article: '+p.article+' · UPC: '+p.upc;
-    const pill=document.createElement('span'); pill.className='pill'; pill.textContent='Photo needs verification';
+    const pill=document.createElement('span'); pill.className='pill'; pill.textContent='Article search ready';
     const actions=document.createElement('div'); actions.className='actions';
     const a=document.createElement('a'); a.className='button'; a.href=superstore; a.target='_blank'; a.rel='noopener'; a.textContent='Superstore';
     const b=document.createElement('a'); b.className='button secondary'; b.href=images; b.target='_blank'; b.rel='noopener'; b.textContent='Search Article';

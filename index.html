@@ -127,7 +127,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
   }
 
   function formatSize(value) {
-    return clean(value).replace(/(\\d+)\\.(\\d+)(?=[A-Za-z]|$)/g, (match, whole, fraction) => {
+    return clean(value).replace(/(\d+)\.(\d+)(?=[A-Za-z]|$)/g, (match, whole, fraction) => {
       const trimmed = fraction.replace(/0+$/, '');
       return trimmed ? whole + '.' + trimmed : whole;
     });

@@ -23,27 +23,31 @@ button:disabled{opacity:.45;cursor:wait}
 .status{margin-top:10px;color:var(--muted);font-size:13px}
 .toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0}
 input[type=search]{flex:1;min-width:190px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
-.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
-table{width:100%;border-collapse:collapse;min-width:0;table-layout:fixed;font-size:13px}
-thead{background:#edf3ef;color:#29483b;text-align:left}
-th,td{padding:9px 7px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
-th{font-weight:700;white-space:nowrap}
-tbody tr:last-child td{border-bottom:0}
-tbody tr:hover{background:#f7faf8}
-.article-link{font-weight:750;color:var(--green);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
-.full-name{font-weight:650;width:42%}
-.short-name{color:#53645b;width:33%}
-.pill{display:inline-block;border-radius:20px;background:#edf3ef;color:#426052;padding:3px 8px;font-size:11px;width:max-content}
+.table-wrap{overflow:auto;border:1px solid #aeb8b2;border-radius:8px;background:#fff}
+table{width:100%;border-collapse:collapse;min-width:980px;table-layout:fixed;font-size:12px;color:#111}
+thead{background:#d9ddda;color:#111;text-align:center}
+th,td{padding:7px 6px;border:1px solid #929b95;vertical-align:middle;overflow-wrap:anywhere}
+th{font-weight:700;white-space:normal;line-height:1.2}
+tbody tr:hover{background:#f5f8f5}
+.dept-row td{background:#eef1ef;font-weight:700;text-align:left;font-size:13px;padding:8px}
+.article-link{font-weight:750;color:#173f35;text-decoration:underline;text-underline-offset:2px}
+.name-input{width:100%;min-width:150px;border:1px solid #cbd5ce;border-radius:5px;padding:6px;font:inherit}
+.lookup-link{display:inline-block;margin-top:4px;font-size:10px;color:#17634e;text-decoration:underline}
+.col-article{width:105px}
+.col-description{width:190px}
+.col-size{width:100px}
+.col-qty{width:65px;text-align:center}
+.col-superstore{width:210px}
 .empty{text-align:center;color:var(--muted);padding:25px 8px}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
 #resultsHeading{display:flex;justify-content:space-between;gap:10px;align-items:center}
-@media(max-width:520px){header{padding:18px}main{margin:14px auto;padding:0 11px 35px}.panel{padding:10px}.table-wrap{overflow-x:hidden}table{font-size:10.5px}th,td{padding:7px 4px;line-height:1.3}th:first-child,td:first-child{width:25%}.full-name{width:42%}.short-name{width:33%}}
+@media(max-width:520px){header{padding:16px}header h1{font-size:20px}main{margin:12px auto;padding:0 8px 30px}.panel{padding:9px}.table-wrap{overflow-x:auto}table{min-width:900px;font-size:11px}th,td{padding:6px 5px}.name-input{min-width:135px}}
 </style>
 </head>
 <body>
 <header>
   <h1>🧾 Invoice Product Finder</h1>
-  <p>Article Number • Full Name • Short Name</p>
+  <p>Invoice-style view • Department • Article • Description • Size • Quantities</p>
 </header>
 <main>
   <section class="panel">
@@ -57,19 +61,19 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     </div>
   </section>
   <section class="panel">
-    <div id="resultsHeading"><h2>2. Product list</h2><span id="count" class="pill">0 items</span></div>
+    <div id="resultsHeading"><h2>2. Invoice product list</h2><span id="count" class="pill">0 items</span></div>
     <div class="toolbar">
-      <input id="filter" type="search" placeholder="Filter by product, UPC or Article Number…" disabled>
+      <input id="filter" type="search" placeholder="Filter by department, description or Article Number…" disabled>
       <button id="export" class="secondary" disabled>Export CSV</button>
     </div>
     <div id="products" class="empty">Upload an invoice to see its products here.</div>
   </section>
   <section class="panel">
-    <h2>Product lookup</h2>
-    <p class="small">Tap an Article Number to search for that item on Real Canadian Superstore. Full Name includes any continuation line from the invoice.</p>
+    <h2>Superstore product names</h2>
+    <p class="small">Use “Search Superstore” to verify the product name by Article Number, then enter the exact website name in the last column. This version does not automatically read product names from the Superstore website.</p>
   </section>
 </main>
-<footer>Invoice Product Finder • Article / Full Name / Short Name • Runs locally in your browser</footer>
+<footer>Invoice Product Finder • Invoice-style product list • Runs locally in your browser</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
@@ -109,12 +113,17 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
       // Column positions measured from the Loblaw invoice table header.
       // UPC: approximately x=40–105; Article: x=105–157;
       // Description: x=150–263; Pack starts at approximately x=263.
-      const upcText = cell(.065,.172);
-      const articleText = cell(.172,.258);
+      const upcText = cell(.045,.154);
+      const articleText = cell(.154,.242);
       const upc = (upcText.match(/\b\d{10,14}\b/)||[])[0] || '';
       const article = (articleText.match(/\b\d{7,11}\b/)||[])[0] || '';
-      const description = cell(.245,.432);
-      return {y:r.y, all, upc, article, description};
+      const description = cell(.242,.420);
+      const size = cell(.466,.548);
+      const ordQty = cell(.548,.602);
+      const drQty = cell(.602,.657);
+      const deptMatch = all.match(/DEPARTMENT:\s*(.+)$/i);
+      return {y:r.y, all, upc, article, description, size, ordQty, drQty,
+              department: deptMatch ? clean(deptMatch[1]) : ''};
     });
   }
 
@@ -122,31 +131,40 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     const found = [];
     let lastProduct = null;
     let lastRowY = null;
+    let currentDepartment = '';
 
     for (const r of rows) {
+      if (r.department) {
+        currentDepartment = r.department;
+        lastProduct = null;
+        lastRowY = null;
+        continue;
+      }
+
       if (r.upc && r.article) {
         const description = clean(r.description);
         if (!description) continue;
         lastProduct = {
+          department: currentDepartment,
           upc: r.upc,
           article: r.article,
-          shortName: description,
-          fullName: description,
-          description
+          description,
+          size: clean(r.size),
+          ordQty: clean(r.ordQty),
+          drQty: clean(r.drQty),
+          superstoreName: ''
         };
         found.push(lastProduct);
         lastRowY = r.y;
         continue;
       }
 
-      // Product descriptions sometimes wrap onto the next visual line.
-      // Append only nearby continuation text in the Description column.
+      // Product description may continue on the next visual line.
       if (lastProduct && r.description && lastRowY !== null &&
           Math.abs(r.y-lastRowY) <= 10) {
-        lastProduct.fullName = clean(lastProduct.fullName + ' ' + r.description);
-        lastProduct.description = lastProduct.fullName;
+        lastProduct.description = clean(lastProduct.description + ' ' + r.description);
         lastRowY = r.y;
-      } else {
+      } else if (lastProduct && lastRowY !== null && Math.abs(r.y-lastRowY) > 10) {
         lastProduct = null;
         lastRowY = null;
       }
@@ -179,37 +197,46 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     }
   }
 
-  function card(p) {
-    const article = String(p.article || '').trim();
-    const url = 'https://www.realcanadiansuperstore.ca/en/search?search-bar=' + encodeURIComponent(article);
+  function makeCell(text, className='') {
+    const td = document.createElement('td');
+    if (className) td.className = className;
+    td.textContent = text || '—';
+    return td;
+  }
+
+  function productRow(p) {
     const tr = document.createElement('tr');
+    tr.appendChild(makeCell(p.article, 'col-article'));
+    tr.appendChild(makeCell(p.description, 'col-description'));
+    tr.appendChild(makeCell(p.size, 'col-size'));
+    tr.appendChild(makeCell(p.ordQty, 'col-qty'));
+    tr.appendChild(makeCell(p.drQty, 'col-qty'));
 
-    const articleCell = document.createElement('td');
-    const link = document.createElement('a');
-    link.className = 'article-link';
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = article;
-    link.title = 'Search this Article Number on Real Canadian Superstore';
-    articleCell.appendChild(link);
-
-    const fullCell = document.createElement('td');
-    fullCell.className = 'full-name';
-    fullCell.textContent = p.fullName || p.description || '—';
-
-    const shortCell = document.createElement('td');
-    shortCell.className = 'short-name';
-    shortCell.textContent = p.shortName || '—';
-
-    tr.append(articleCell, fullCell, shortCell);
+    const fullNameCell = document.createElement('td');
+    fullNameCell.className = 'col-superstore';
+    const input = document.createElement('input');
+    input.className = 'name-input';
+    input.type = 'text';
+    input.placeholder = 'Enter verified Superstore name';
+    input.value = p.superstoreName || '';
+    input.setAttribute('aria-label', 'Verified Superstore full product name');
+    input.addEventListener('input', () => { p.superstoreName = input.value; });
+    const search = document.createElement('a');
+    search.className = 'lookup-link';
+    search.href = 'https://www.realcanadiansuperstore.ca/en/search?search-bar=' + encodeURIComponent(p.article);
+    search.target = '_blank';
+    search.rel = 'noopener';
+    search.textContent = 'Search Superstore';
+    fullNameCell.append(input, search);
+    tr.appendChild(fullNameCell);
     return tr;
   }
 
   function render() {
     const q = clean(filterEl.value).toLowerCase();
     const shown = allProducts.filter(p =>
-      (p.article + ' ' + p.fullName + ' ' + p.shortName).toLowerCase().includes(q)
+      (p.department + ' ' + p.article + ' ' + p.description + ' ' +
+       p.size + ' ' + p.ordQty + ' ' + p.drQty + ' ' + p.superstoreName).toLowerCase().includes(q)
     );
     countEl.textContent = shown.length + ' items';
     productsEl.replaceChildren();
@@ -222,17 +249,43 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
 
     productsEl.className = 'table-wrap';
     const table = document.createElement('table');
+    const colgroup = document.createElement('colgroup');
+    ['col-article','col-description','col-size','col-qty','col-qty','col-superstore'].forEach(cls => {
+      const col = document.createElement('col');
+      col.className = cls;
+      colgroup.appendChild(col);
+    });
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
-    ['Article Number', 'Full Name', 'Short Name'].forEach(label => {
+    ['Article Number','Description','Size','Ord Qty','DR Qty','Superstore Full Name'].forEach((label, i) => {
       const th = document.createElement('th');
       th.textContent = label;
+      if (i === 0) th.className = 'col-article';
+      if (i === 1) th.className = 'col-description';
+      if (i === 2) th.className = 'col-size';
+      if (i === 3 || i === 4) th.className = 'col-qty';
+      if (i === 5) th.className = 'col-superstore';
       headRow.appendChild(th);
     });
     thead.appendChild(headRow);
     const tbody = document.createElement('tbody');
-    shown.forEach(p => tbody.appendChild(card(p)));
-    table.append(thead, tbody);
+
+    let previousDepartment = null;
+    shown.forEach(p => {
+      if (p.department !== previousDepartment) {
+        const deptTr = document.createElement('tr');
+        deptTr.className = 'dept-row';
+        const deptTd = document.createElement('td');
+        deptTd.colSpan = 6;
+        deptTd.textContent = 'DEPARTMENT: ' + (p.department || 'Unknown');
+        deptTr.appendChild(deptTd);
+        tbody.appendChild(deptTr);
+        previousDepartment = p.department;
+      }
+      tbody.appendChild(productRow(p));
+    });
+
+    table.append(colgroup, thead, tbody);
     productsEl.appendChild(table);
   }
 
@@ -245,7 +298,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
   });
   filterEl.addEventListener('input',render);
   exportBtn.addEventListener('click',()=>{
-    const rows=[['Article Number','Full Name','Short Name'],...allProducts.map(p=>[p.article,p.fullName || p.description,p.shortName])];
+    const rows=[['Department','Article Number','Description','Size','Ord Qty','DR Qty','Superstore Full Name'],...allProducts.map(p=>[p.department,p.article,p.description,p.size,p.ordQty,p.drQty,p.superstoreName || ''])];
     const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');

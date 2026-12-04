@@ -126,6 +126,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     });
   }
 
+  function formatSize(value) {
+    return clean(value).replace(/(\\d+)\\.(\\d+)(?=[A-Za-z]|$)/g, (match, whole, fraction) => {
+      const trimmed = fraction.replace(/0+$/, '');
+      return trimmed ? whole + '.' + trimmed : whole;
+    });
+  }
+
   function parseRows(rows) {
     const found = [];
     let lastProduct = null;
@@ -148,7 +155,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
           upc: r.upc,
           article: r.article,
           description,
-          size: clean(r.size),
+          size: formatSize(r.size),
           ordQty: clean(r.ordQty),
           drQty: clean(r.drQty),
           superstoreName: ''

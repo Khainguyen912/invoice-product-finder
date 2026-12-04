@@ -24,7 +24,7 @@ button:disabled{opacity:.45;cursor:wait}
 .toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0}
 input[type=search]{flex:1;min-width:190px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
 .table-wrap{overflow:auto;border:1px solid #aeb8b2;border-radius:8px;background:#fff}
-table{width:100%;border-collapse:collapse;min-width:980px;table-layout:fixed;font-size:12px;color:#111}
+table{width:100%;border-collapse:collapse;min-width:760px;table-layout:fixed;font-size:12px;color:#111}
 thead{background:#d9ddda;color:#111;text-align:center}
 th,td{padding:7px 6px;border:1px solid #929b95;vertical-align:middle;overflow-wrap:anywhere}
 th{font-weight:700;white-space:normal;line-height:1.2}
@@ -37,17 +37,16 @@ tbody tr:hover{background:#f5f8f5}
 .col-description{width:190px}
 .col-size{width:100px}
 .col-qty{width:65px;text-align:center}
-.col-superstore{width:210px}
 .empty{text-align:center;color:var(--muted);padding:25px 8px}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
 #resultsHeading{display:flex;justify-content:space-between;gap:10px;align-items:center}
-@media(max-width:520px){header{padding:16px}header h1{font-size:20px}main{margin:12px auto;padding:0 8px 30px}.panel{padding:9px}.table-wrap{overflow-x:auto}table{min-width:900px;font-size:11px}th,td{padding:6px 5px}.name-input{min-width:135px}}
+@media(max-width:520px){header{padding:16px}header h1{font-size:20px}main{margin:12px auto;padding:0 8px 30px}.panel{padding:9px}.table-wrap{overflow-x:auto}table{min-width:720px;font-size:11px}th,td{padding:6px 5px}}
 </style>
 </head>
 <body>
 <header>
   <h1>🧾 Invoice Product Finder</h1>
-  <p>Invoice-style view • Department • Article • Description • Size • Quantities</p>
+  <p>Invoice-style view • Click Article Number to search Superstore</p>
 </header>
 <main>
   <section class="panel">
@@ -69,8 +68,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     <div id="products" class="empty">Upload an invoice to see its products here.</div>
   </section>
   <section class="panel">
-    <h2>Superstore product names</h2>
-    <p class="small">Use “Search Superstore” to verify the product name by Article Number, then enter the exact website name in the last column. This version does not automatically read product names from the Superstore website.</p>
+    <h2>Invoice product list</h2>
+    <p class="small">Click an Article Number to open its search results on Real Canadian Superstore.</p>
   </section>
 </main>
 <footer>Invoice Product Finder • Invoice-style product list • Runs locally in your browser</footer>
@@ -206,29 +205,23 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
 
   function productRow(p) {
     const tr = document.createElement('tr');
-    tr.appendChild(makeCell(p.article, 'col-article'));
+
+    const articleCell = document.createElement('td');
+    articleCell.className = 'col-article';
+    const articleLink = document.createElement('a');
+    articleLink.className = 'article-link';
+    articleLink.href = 'https://www.realcanadiansuperstore.ca/en/search?search-bar=' + encodeURIComponent(p.article);
+    articleLink.target = '_blank';
+    articleLink.rel = 'noopener';
+    articleLink.textContent = p.article || '—';
+    articleLink.title = 'Search this Article Number on Real Canadian Superstore';
+    articleCell.appendChild(articleLink);
+
+    tr.appendChild(articleCell);
     tr.appendChild(makeCell(p.description, 'col-description'));
     tr.appendChild(makeCell(p.size, 'col-size'));
     tr.appendChild(makeCell(p.ordQty, 'col-qty'));
     tr.appendChild(makeCell(p.drQty, 'col-qty'));
-
-    const fullNameCell = document.createElement('td');
-    fullNameCell.className = 'col-superstore';
-    const input = document.createElement('input');
-    input.className = 'name-input';
-    input.type = 'text';
-    input.placeholder = 'Enter verified Superstore name';
-    input.value = p.superstoreName || '';
-    input.setAttribute('aria-label', 'Verified Superstore full product name');
-    input.addEventListener('input', () => { p.superstoreName = input.value; });
-    const search = document.createElement('a');
-    search.className = 'lookup-link';
-    search.href = 'https://www.realcanadiansuperstore.ca/en/search?search-bar=' + encodeURIComponent(p.article);
-    search.target = '_blank';
-    search.rel = 'noopener';
-    search.textContent = 'Search Superstore';
-    fullNameCell.append(input, search);
-    tr.appendChild(fullNameCell);
     return tr;
   }
 
@@ -236,7 +229,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     const q = clean(filterEl.value).toLowerCase();
     const shown = allProducts.filter(p =>
       (p.department + ' ' + p.article + ' ' + p.description + ' ' +
-       p.size + ' ' + p.ordQty + ' ' + p.drQty + ' ' + p.superstoreName).toLowerCase().includes(q)
+       p.size + ' ' + p.ordQty + ' ' + p.drQty).toLowerCase().includes(q)
     );
     countEl.textContent = shown.length + ' items';
     productsEl.replaceChildren();
@@ -250,21 +243,20 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
     productsEl.className = 'table-wrap';
     const table = document.createElement('table');
     const colgroup = document.createElement('colgroup');
-    ['col-article','col-description','col-size','col-qty','col-qty','col-superstore'].forEach(cls => {
+    ['col-article','col-description','col-size','col-qty','col-qty'].forEach(cls => {
       const col = document.createElement('col');
       col.className = cls;
       colgroup.appendChild(col);
     });
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
-    ['Article Number','Description','Size','Ord Qty','DR Qty','Superstore Full Name'].forEach((label, i) => {
+    ['Article Number','Description','Size','Ord Qty','DR Qty'].forEach((label, i) => {
       const th = document.createElement('th');
       th.textContent = label;
       if (i === 0) th.className = 'col-article';
       if (i === 1) th.className = 'col-description';
       if (i === 2) th.className = 'col-size';
       if (i === 3 || i === 4) th.className = 'col-qty';
-      if (i === 5) th.className = 'col-superstore';
       headRow.appendChild(th);
     });
     thead.appendChild(headRow);
@@ -276,7 +268,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
         const deptTr = document.createElement('tr');
         deptTr.className = 'dept-row';
         const deptTd = document.createElement('td');
-        deptTd.colSpan = 6;
+        deptTd.colSpan = 5;
         deptTd.textContent = 'DEPARTMENT: ' + (p.department || 'Unknown');
         deptTr.appendChild(deptTd);
         tbody.appendChild(deptTr);
@@ -298,7 +290,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
   });
   filterEl.addEventListener('input',render);
   exportBtn.addEventListener('click',()=>{
-    const rows=[['Department','Article Number','Description','Size','Ord Qty','DR Qty','Superstore Full Name'],...allProducts.map(p=>[p.department,p.article,p.description,p.size,p.ordQty,p.drQty,p.superstoreName || ''])];
+    const rows=[['Department','Article Number','Description','Size','Ord Qty','DR Qty'],...allProducts.map(p=>[p.department,p.article,p.description,p.size,p.ordQty,p.drQty])];
     const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');
